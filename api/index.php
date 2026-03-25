@@ -25,6 +25,9 @@ $cacheSeconds = CACHE_DURATION;
 header("Expires: " . gmdate("D, d M Y H:i:s", time() + $cacheSeconds) . " GMT");
 header("Last-Modified: " . gmdate("D, d M Y H:i:s") . " GMT");
 header("Cache-Control: public, max-age=$cacheSeconds");
+// Vary on query parameters that affect rendering (theme, colors, animations, etc.)
+// This ensures different query parameters result in different cached responses
+header("Vary: theme, background, border, stroke, ring, fire, currStreakNum, sideNums, currStreakLabel, sideLabels, dates, excludeDaysLabel, hide_border, disable_animations, locale, date_format, border_radius, hide_total_contributions, hide_current_streak, hide_longest_streak, type");
 
 // redirect to demo site if user is not given
 if (!isset($_REQUEST["user"])) {
@@ -40,6 +43,10 @@ try {
     $excludeDaysRaw = $_GET["exclude_days"] ?? "";
 
     // Build cache options based on request parameters
+    // Note: Stats don't depend on theme/colors, but since the same stats are rendered 
+    // differently based on theme parameters, we include them in the cache key to avoid
+    // serving cached SVG with wrong colors. The stats themselves are not theme-dependent,
+    // only the rendered output is.
     $cacheOptions = [
         "starting_year" => $startingYear,
         "mode" => $mode,
