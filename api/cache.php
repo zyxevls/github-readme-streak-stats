@@ -54,7 +54,11 @@ function getCacheFilePath(string $key): string
 function ensureCacheDir(): bool
 {
     if (!is_dir(CACHE_DIR)) {
-        return mkdir(CACHE_DIR, 0755, true);
+        // Silently attempt to create, but don't emit warnings on read-only filesystems
+        // (e.g., Vercel, AWS Lambda)
+        if (!@mkdir(CACHE_DIR, 0755, true)) {
+            return false;
+        }
     }
     return true;
 }
@@ -83,11 +87,11 @@ function getCachedStats(string $user, array $options = [], int $maxAge = CACHE_D
 
     $fileAge = time() - $mtime;
     if ($fileAge > $maxAge) {
-        unlink($filePath);
+        @unlink($filePath);
         return null;
     }
 
-    $handle = fopen($filePath, "r");
+    $handle = @fopen($filePath, "r");
     if ($handle === false) {
         return null;
     }
@@ -137,7 +141,7 @@ function setCachedStats(string $user, array $options, array $stats): bool
         return false;
     }
 
-    $result = file_put_contents($filePath, $data, LOCK_EX);
+    $result = @file_put_contents($filePath, $data, LOCK_EX);
     if ($result === false) {
         error_log("Failed to write cache file: " . $filePath);
         return false;
@@ -159,7 +163,7 @@ function clearExpiredCache(int $maxAge = CACHE_DURATION): int
     }
 
     $deleted = 0;
-    $files = glob(CACHE_DIR . "/*.json");
+    $files = @glob(CACHE_DIR . "/*.json");
 
     if ($files === false) {
         return 0;
@@ -172,7 +176,7 @@ function clearExpiredCache(int $maxAge = CACHE_DURATION): int
         }
         $fileAge = time() - $mtime;
         if ($fileAge > $maxAge) {
-            if (unlink($file)) {
+            if (@unlink($file)) {
                 $deleted++;
             }
         }
@@ -202,7 +206,7 @@ function clearUserCache(string $user): bool
     $filePath = getCacheFilePath($key);
 
     if (file_exists($filePath)) {
-        return unlink($filePath);
+        return @unlink($filePath);
     }
 
     return true;
